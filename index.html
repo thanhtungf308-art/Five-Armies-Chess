@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Cờ vua bao vây 5 phe – 18×18 (Tốt đi ngang/dọc, ăn chéo)</title>
+<style>
+  :root{
+    --sqLight:#f0d9b5; --sqDark:#b58863;
+    --red:#e74c3c; --blue:#3498db; --green:#27ae60; --purple:#8e44ad; --orange:#f39c12;
+    --ui:#222; --muted:#666; --panel:#fffaf4;
+  }
+  html,body{height:100%;margin:0;background:#faf7f2;color:#222;font-family:Inter,system-ui,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1280px;margin:0 auto;padding:16px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pill{padding:6px 10px;border:1px solid #e8e2d8;border-radius:999px;background:#fff}
+  .btn{padding:10px 16px;border-radius:10px;border:1px solid #ccc;background:#fff;cursor:pointer;font-weight:500;min-height:44px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{background:#111;color:#fff;border-color:#111}
+  .btn.secondary{background:#f6f6f6}
+  #board{width:100%;aspect-ratio:1/1;border-radius:12px;box-shadow:0 2px 16px #00000014;border:1px solid #eadfce;overflow:hidden;background:#f7efe5}
+  canvas{width:100%;height:100%;display:block}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .item{display:flex;align-items:center;gap:6px;font-size:14px}
+  .dot{width:14px;height:14px;border-radius:50%;border:1px solid #0002}
+  .muted{color:var(--muted);font-size:13px}
+  .top-info{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+
+  /* Main Layout */
+  .main-layout{display:grid;grid-template-columns:1fr;gap:16px;align-items:flex-start}
+  .left-column{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .right-column{position:sticky;top:16px}
+  
+  /* Panel */
+  .panel{
+    width:100%; background:var(--panel); border:1px solid #eadfce; border-radius:14px; box-shadow:0 4px 20px #0000001a;
+    padding:18px; display:grid; gap:14px;
+  }
+  .grid{display:grid; gap:14px}
+  .grid.two{grid-template-columns: 1fr 1fr}
+  .card{border:1px solid #eadfce; border-radius:12px; background:#fff; padding:12px}
+  .card h3{margin:0 0 6px 0; font-size:16px}
+  .opts{display:grid; gap:8px}
+  label.opt{display:flex; gap:8px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; transition:background .2s; min-height:44px; box-sizing:border-box}
+  label.opt:hover{background:#f0e9de}
+  label.opt input{flex-shrink:0}
+
+  .footer{display:flex; justify-content:space-between; align-items:center; gap:10px}
+  .help{font-size:13px; color:#666}
+  .card.win label.opt{font-size:13px; line-height:1.3}
+  .card.win h3{font-size:15px}
+  .card.diff label.opt{font-weight:500}
+
+  /* Responsive Breakpoints */
+  @media(min-width:1024px){
+    .main-layout{grid-template-columns:1fr 400px;gap:24px}
+    .wrap{padding:24px}
+  }
+  @media(max-width:768px){
+    .wrap{padding:8px}
+    .btn{font-size:14px;padding:8px 12px;}
+    .pill{padding:6px 10px;font-size:13px}
+    .card.win label.opt{font-size:12px}
+    .help{display:none}
+  }
+</style>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="main-layout">
+    <div class="left-column">
+      <div class="top-info">
+        <div class="row">
+          <span class="pill">Đến lượt: <b id="turnName">Đỏ (Trung tâm)</b></span>
+          <span class="pill">Vòng: <b id="roundNum">1</b></span>
+          <span class="pill">Mục tiêu: <b id="roundTarget">40</b></span>
+        </div>
+        <div class="muted">Bấm quân → ô hợp lệ sáng; bấm ô để di chuyển.</div>
+      </div>
+
+      <div id="board"><canvas id="cv" width="1000" height="1000"></canvas></div>
+
+      <div class="legend">
+        <div class="item"><span class="dot" style="background:var(--red)"></span>Đỏ (Trung tâm)</div>
+        <div class="item"><span class="dot" style="background:var(--blue)"></span>Xanh dương</div>
+        <div class="item"><span class="dot" style="background:var(--green)"></span>Xanh lá</div>
+        <div class="item"><span class="dot" style="background:var(--purple)"></span>Tím</div>
+        <div class="item"><span class="dot" style="background:var(--orange)"></span>Cam</div>
+      </div>
+      <div class="muted" style="margin-top:6px">Ô cờ có thể thu nhỏ/phóng to trong hàm <code>fitCanvas()</code>.</div>
+    </div>
+
+    <div class="right-column">
+       <div class="panel">
+        <h2 style="margin:0">Cài đặt ván chơi</h2>
+        <div class="grid two">
+          <div class="card">
+            <h3>Số phe bao vây quân Đỏ</h3>
+            <div class="opts">
+              <label class="opt"><input type="radio" name="sopheenemy" value="2" checked> 2 phe (Xanh dương + Cam)</label>
+              <label class="opt"><input type="radio" name="sopheenemy" value="3"> 3 phe (Xanh dương + Xanh lá + Tím)</label>
+              <label class="opt"><input type="radio" name="sopheenemy" value="4"> 4 phe (Đủ bốn góc)</label>
+            </div>
+          </div>
+          <div class="card diff">
+            <h3>Độ khó (Tăng quân cho phe bao vây)</h3>
+            <div class="opts">
+              <label class="opt"><input type="radio" name="difficulty" value="HARD"> Khó (Tối thiểu)</label>
+              <label class="opt"><input type="radio" name="difficulty" value="MEDIUM" checked> Trung Bình (Khuyến nghị)</label>
+              <label class="opt"><input type="radio" name="difficulty" value="EASY"> Dễ (Mạnh tay)</label>
+            </div>
+            <div class="muted" style="margin-top:6px">
+             Nếu chọn 2 phe hoặc 3 phe thì mới được nhận tăng quân theo mức chọn; Nếu chọn 4 phe thì phải nhận số quân mặc định.
+            </div>
+          </div>
+          <div class="card win" style="grid-column:1 / -1">
+            <h3>Kiểu thắng</h3>
+            <div class="opts">
+              <label class="opt"><input type="radio" name="kieuthang" value="1" checked> 1) Đỏ trụ được 40 vòng chiến đấu</label>
+              <label class="opt"><input type="radio" name="kieuthang" value="2"> 2) Đỏ thắng nếu diệt ≥ 2 vua phe bao vây</label>
+              <label class="opt"><input type="radio" name="kieuthang" value="3"> 3) Đỏ thắng nếu diệt ≥ 2 vua phe bao vây <i>hoặc</i> trụ đủ 40 vòng chiến đấu</label>
+              <label class="opt"><input type="radio" name="kieuthang" value="4"> 4) Phe bao vây thắng nếu hết 40 vòng chiến đấu mà còn ≥1 vua phe bao vây</label>
+              <label class="opt"><input type="radio" name="kieuthang" value="5"> 5) Chơi tự do (Phe nào cũng có thể ăn quân của nhau)</label>
+              <label class="opt"><input type="radio" name="kieuthang" value="6"> 6) Liên minh tiêu diệt Đỏ (các phe ngoài <b>không</b> được ăn quân của nhau)</label>
+            </div>
+          </div>
+        </div>
+        <div class="footer">
+          <div class="help">Lưu ý: Quân Tốt có thể di chuyển tiến lùi, nhưng chỉ ăn chéo.</div>
+          <div class="row">
+            <button class="btn secondary" id="btnUndo">↶ Hoàn tác</button>
+            <button class="btn primary" id="btnStart">Áp dụng & Chơi lại</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==============================
+   CONFIG
+============================== */
+const SIZE = 18; // 18x18
+const TILE_LIGHT = css('--sqLight');
+const TILE_DARK  = css('--sqDark');
+const ROUND_LIMIT_DEFAULT = 40;
+
+const TEAMS_MASTER = {
+  RED:    { id:'RED',    name:'Đỏ (Trung tâm)', color:css('--red')   },
+  BLUE:   { id:'BLUE',   name:'Xanh dương',     color:css('--blue'),   pawnDir:+1, startPawnRank:1,  corner:{x0:0,  y0:0,  dx:1, dy:1} },
+  GREEN:  { id:'GREEN',  name:'Xanh lá',        color:css('--green'),  pawnDir:+1, startPawnRank:1,  corner:{x0:10, y0:0,  dx:1, dy:1} },
+  PURPLE: { id:'PURPLE', name:'Tím',            color:css('--purple'), pawnDir:-1, startPawnRank:16, corner:{x0:0,  y0:17, dx:1, dy:-1} },
+  ORANGE: { id:'ORANGE', name:'Cam',            color:css('--orange'), pawnDir:-1, startPawnRank:16, corner:{x0:10, y0:17, dx:1, dy:-1} },
+};
+
+const PRESETS = {
+  "2": ['BLUE','ORANGE'],                  // 2 phe: chéo góc
+  "3": ['BLUE','GREEN','PURPLE'],          // 3 phe
+  "4": ['BLUE','GREEN','PURPLE','ORANGE']  // 4 phe
+};
+
+const WIN_MODE = {
+  SURVIVE_40: 1,
+  RED_KILL2:  2,
+  RED_KILL2_OR_SURVIVE_40: 3,
+  OUTER_WIN_IF_ANY_AT_40: 4,
+  FREE_FOR_ALL: 5,
+  ALLIED_VS_RED: 6
+};
+
+const DIFF = { HARD:'HARD', MEDIUM:'MEDIUM', EASY:'EASY' };
+
+const PUNICODE = {K:'♔', Q:'♕', R:'♖', B:'♗', N:'♘', P:'♙'};
+
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+
+let state = {
+  activeTeamIds: [],
+  turnIndex: 0,
+  eliminated: new Set(),
+  pieces: [],
+  round: 1,
+  sel: null,
+  moves: [],
+  hist: [],
+  outerKingsCaptured: 0,
+  roundLimit: ROUND_LIMIT_DEFAULT,
+  winMode: WIN_MODE.SURVIVE_40,
+  difficulty: DIFF.MEDIUM
+};
+
+/* ==============================
+   INIT & UI
+============================== */
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+document.getElementById('btnStart').onclick = ()=>{
+  const n = document.querySelector('input[name="sopheenemy"]:checked').value;
+  const k = +document.querySelector('input[name="kieuthang"]:checked').value;
+  const d = document.querySelector('input[name="difficulty"]:checked').value;
+  startNewGame(n, k, d);
+};
+document.getElementById('btnUndo').onclick = undo;
+
+function startNewGame(numOuter, winMode, difficulty){
+  state.activeTeamIds = ['RED', ...PRESETS[String(numOuter)]];
+  state.turnIndex = 0; state.eliminated = new Set();
+  state.pieces = []; state.round = 1; state.sel = null; state.moves = []; state.hist = [];
+  state.outerKingsCaptured = 0;
+  state.winMode = +winMode;
+  state.difficulty = difficulty || DIFF.MEDIUM;
+  state.roundLimit = ([1,3,4].includes(+winMode)) ? 40 : Infinity;
+
+  placeCenter();
+  placeSelectedCorners();
+  addReinforcements(+numOuter, state.difficulty);   // tăng quân theo số phe + độ khó
+
+  fitCanvas(); draw(); updateUI();
+}
+
+function teamIndexById(id){ return state.activeTeamIds.indexOf(id); }
+function teamDataByIndex(idx){ return TEAMS_MASTER[state.activeTeamIds[idx]]; }
+
+function updateUI(){
+  const t = teamDataByIndex(state.turnIndex);
+  document.getElementById('turnName').textContent = t.name;
+  document.getElementById('roundNum').textContent = state.round;
+  document.getElementById('roundTarget').textContent = (state.roundLimit===Infinity? '—' : state.roundLimit);
+}
+
+/* ==============================
+   PLACEMENT
+============================== */
+function pushPiece(r,c,type, teamIdx){ state.pieces.push({r,c,type,team:teamIdx,hasMoved:false}); }
+
+function placeCornerTeam(id){
+  const idx = teamIndexById(id);
+  const td = TEAMS_MASTER[id];
+  const {x0,y0,dx,dy} = td.corner;
+  const back = ['R','N','B','Q','K','B','N','R'];
+  for(let i=0;i<8;i++) pushPiece(y0,     x0+i*dx, back[i], idx);
+  for(let i=0;i<8;i++) pushPiece(y0+dy,  x0+i*dx, 'P',     idx);
+}
+function placeSelectedCorners(){ ['BLUE','GREEN','PURPLE','ORANGE'].forEach(id=>{ if(teamIndexById(id)!==-1) placeCornerTeam(id); }); }
+
+function placeCenter(){
+  const centerIdx = teamIndexById('RED');
+  const cs=6, ce=12;
+  const excl = new Set(['9,9','6,6','6,11','11,6','11,11','8,8','10,10','8,10','10,8','7,9','9,7']);
+  for(let r=cs;r<ce;r++){ for(let c=cs;c<ce;c++){ const key=`${r},${c}`; if(!excl.has(key)) pushPiece(r,c,'P',centerIdx); } }
+  pushPiece(9,9,'K',centerIdx);
+  [[6,6],[6,11],[11,6],[11,11]].forEach(([r,c])=>pushPiece(r,c,'R',centerIdx));
+  [[8,8],[10,10]].forEach(([r,c])=>pushPiece(r,c,'Q',centerIdx));
+  [[8,10],[10,8]].forEach(([r,c])=>pushPiece(r,c,'N',centerIdx));
+  [[7,9],[9,7]].forEach(([r,c])=>pushPiece(r,c,'B',centerIdx));
+}
+
+/* ==============================
+   TĂNG QUÂN THEO SỐ PHE + ĐỘ KHÓ
+============================== */
+function inBoard(r,c){ return r>=0 && r<SIZE && c>=0 && c<SIZE; }
+function at(r,c){ return state.pieces.findIndex(p=>p.r===r && p.c===c); }
+function safePlace(teamId, type, r, c){
+  if(!inBoard(r,c)) return false;
+  if(at(r,c)!==-1) return false;
+  pushPiece(r,c,type, teamIndexById(teamId)); return true;
+}
+
+function addReinforcements(numOuter, difficulty){
+  // Gói tăng quân (mỗi phe ngoài):
+  // 2 phe:
+  //  - HARD (tối thiểu):       +1R, +4P
+  //  - MEDIUM (khuyến nghị):   +1R, +1N, +1B, +6P
+  //  - EASY (mạnh tay):        +1Q, +1R, +6P
+  //
+  // 3 phe:
+  //  - HARD:    +1N, +2P
+  //  - MEDIUM:  +1R, +2P
+  //  - EASY:    +1Q
+  //
+  // 4 phe: không tăng (mọi mức 0) để giữ cân bằng
+  if(numOuter===4) return;
+
+  const outerIds = state.activeTeamIds.filter(id=>id!=='RED');
+  for(const id of outerIds){
+    const td = TEAMS_MASTER[id];
+    const {x0,y0,dx,dy} = td.corner;
+    const rank3 = y0 + 2*dy; // hàng thứ 3 từ góc
+    const rank4 = y0 + 3*dy; // hàng thứ 4 từ góc
+
+    if(numOuter===2){
+      if(difficulty==='HARD'){
+        safePlace(id,'R', rank3, x0 + 0*dx);
+        for(let f=2; f<=5; f++) safePlace(id,'P', rank4, x0 + f*dx);
+      } else if(difficulty==='MEDIUM'){
+        safePlace(id,'R', rank3, x0 + 0*dx);
+        safePlace(id,'N', rank3, x0 + 1*dx);
+        safePlace(id,'B', rank3, x0 + 2*dx);
+        for(let f=1; f<=6; f++) safePlace(id,'P', rank4, x0 + f*dx);
+      } else { // EASY
+        safePlace(id,'Q', rank3, x0 + 3*dx);
+        safePlace(id,'R', rank3, x0 + 0*dx);
+        for(let f=1; f<=6; f++) safePlace(id,'P', rank4, x0 + f*dx);
+      }
+    } else if(numOuter===3){
+      if(difficulty==='HARD'){
+        safePlace(id,'N', rank3, x0 + 0*dx);
+        safePlace(id,'P', rank3, x0 + 3*dx);
+        safePlace(id,'P', rank3, x0 + 4*dx);
+      } else if(difficulty==='MEDIUM'){
+        safePlace(id,'R', rank3, x0 + 0*dx);
+        safePlace(id,'P', rank3, x0 + 3*dx);
+        safePlace(id,'P', rank3, x0 + 4*dx);
+      } else { // EASY
+        safePlace(id,'Q', rank3, x0 + 3*dx);
+      }
+    }
+  }
+}
+
+/* ==============================
+   DRAW
+============================== */
+const boardEl = document.getElementById('board');
+const canvasEl = document.getElementById('cv');
+
+function fitCanvas(){
+  const containerWidth = boardEl.clientWidth;
+  const availableHeight = window.innerHeight * 0.82;
+  const side = Math.floor(Math.min(containerWidth, availableHeight));
+  canvasEl.width = canvasEl.height = side;
+  draw();
+}
+window.addEventListener('resize', fitCanvas);
+
+canvas.addEventListener('click', e=>{
+  const rect = canvas.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) / rect.width;
+  const sy = (e.clientY - rect.top) / rect.height;
+  const c = Math.floor(sx * SIZE), r = Math.floor(sy * SIZE);
+
+  if(state.sel!=null){
+    const mv = state.moves.find(m=>m.r===r && m.c===c);
+    if(mv){ makeMove(state.sel, mv); return; }
+  }
+  const idx = at(r,c);
+  if(idx!==-1){
+    const p = state.pieces[idx];
+    if(p.team===state.turnIndex){ state.sel = idx; state.moves = legalMovesFor(idx); }
+    else { state.sel=null; state.moves=[]; }
+  } else { state.sel=null; state.moves=[]; }
+  draw();
+});
+
+function draw(){
+  const tile = canvas.width / SIZE;
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      ctx.fillStyle = ((r+c)&1) ? TILE_DARK : TILE_LIGHT;
+      ctx.fillRect(c*tile, r*tile, tile, tile);
+    }
+  }
+  if(state.sel!=null){
+    const p=state.pieces[state.sel];
+    ctx.globalAlpha=0.22; ctx.fillStyle='#3b82f6';
+    ctx.fillRect(p.c*tile, p.r*tile, tile, tile);
+    ctx.globalAlpha=1;
+    for(const m of state.moves){
+      ctx.beginPath();
+      ctx.fillStyle = m.capture ? '#ef4444cc' : '#22c55ecc';
+      ctx.arc((m.c+0.5)*tile, (m.r+0.5)*tile, tile*0.18, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }
+  for(const p of state.pieces) drawPiece(p, tile);
+  ctx.strokeStyle = '#00000022'; ctx.lineWidth = 1; ctx.strokeRect(0,0,canvas.width,canvas.height);
+}
+
+function drawPiece(p, tile){
+  const x=p.c*tile, y=p.r*tile;
+  const td = teamDataByIndex(p.team);
+  ctx.beginPath();
+  ctx.fillStyle = td.color; ctx.strokeStyle='#0008'; ctx.lineWidth=Math.max(1, tile*0.02);
+  ctx.arc(x+tile/2, y+tile/2, tile*0.42, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle='#111';
+  ctx.font = `${tile*0.60}px "Segoe UI Symbol","Noto Color Emoji","Arial",sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(PUNICODE[p.type], x+tile/2, y+tile/2+1);
+}
+
+/* ==============================
+   RULES & MOVES
+============================== */
+function isOuterTeam(idx){ return state.activeTeamIds[idx] !== 'RED'; }
+
+function canCapture(attacker, target){
+  const wm = state.winMode;
+  if(attacker.team === target.team) return false;
+  if(wm === WIN_MODE.ALLIED_VS_RED){
+    const aOuter = isOuterTeam(attacker.team), tOuter = isOuterTeam(target.team);
+    if(aOuter && tOuter) return false; // phe ngoài không ăn nhau
+    return true; // còn lại ăn bình thường
+  }
+  return true; // FREE_FOR_ALL và các mode 1..4
+}
+
+function legalMovesFor(i){
+  const p = state.pieces[i];
+  if(p.team !== state.turnIndex) return [];
+  const moves=[];
+  const add = (r,c, captureOk=true, emptyOk=true)=>{
+    const idx = at(r,c);
+    if(idx===-1){ if(emptyOk) moves.push({r,c,capture:false}); return true; }
+    else {
+      const q = state.pieces[idx];
+      if(captureOk && canCapture(p,q)) moves.push({r,c,capture:true,capIndex:idx});
+      return false;
+    }
+  };
+
+  if(p.type==='N'){
+    [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr,dc])=>{
+      const r=p.r+dr, c=p.c+dc; if(inBoard(r,c)) add(r,c,true,true);
+    });
+  } else if(p.type==='K'){
+    for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++){
+      if(dr===0 && dc===0) continue;
+      const r=p.r+dr, c=p.c+dc; if(inBoard(r,c)) add(r,c,true,true);
+    }
+  } else if(p.type==='R' || p.type==='B' || p.type==='Q'){
+    const dirs=[];
+    if(p.type!=='B') dirs.push([1,0],[-1,0],[0,1],[0,-1]);
+    if(p.type!=='R') dirs.push([1,1],[1,-1],[-1,1],[-1,-1]);
+    for(const [dr,dc] of dirs){
+      let r=p.r+dr, c=p.c+dc;
+      while(inBoard(r,c)){
+        const cont = add(r,c,true,true);
+        if(!cont) break;
+        r+=dr; c+=dc;
+      }
+    }
+  } else if(p.type==='P'){
+    // NEW RULE: Pawns move 1 orthogonal (N,S,E,W) into empty, capture diagonally (NE,NW,SE,SW)
+    const orth = [[1,0],[-1,0],[0,1],[0,-1]];
+    for(const [dr,dc] of orth){
+      const r=p.r+dr, c=p.c+dc;
+      if(inBoard(r,c) && at(r,c)===-1) moves.push({r,c,capture:false});
+    }
+    const diags = [[1,1],[1,-1],[-1,1],[-1,-1]];
+    for(const [dr,dc] of diags){
+      const r=p.r+dr, c=p.c+dc;
+      if(!inBoard(r,c)) continue;
+      const j = at(r,c);
+      if(j!==-1 && canCapture(p, state.pieces[j])){
+        moves.push({r,c,capture:true,capIndex:j});
+      }
+    }
+  }
+  return moves;
+}
+
+/* ==============================
+   MOVE / TURN / VICTORY
+============================== */
+function clonePieces(){ return state.pieces.map(p=>({...p})); }
+
+function nextTurn(){
+  const prev = state.turnIndex;
+  do {
+    state.turnIndex = (state.turnIndex + 1) % state.activeTeamIds.length;
+  } while(state.eliminated.has(state.turnIndex) && state.eliminated.size < state.activeTeamIds.length-1);
+  if(prev!==0 && state.turnIndex===0) state.round++;
+}
+
+function makeMove(i, mv){
+  state.hist.push({
+    pieces: clonePieces(),
+    turnIndex: state.turnIndex,
+    eliminated: new Set([...state.eliminated]),
+    round: state.round,
+    outerKingsCaptured: state.outerKingsCaptured
+  });
+
+  if(mv.capture){
+    const cap = state.pieces[mv.capIndex];
+    const wasKing = (cap.type==='K');
+    const capTeam = cap.team;
+    state.pieces.splice(mv.capIndex,1);
+    if(mv.capIndex < i) i--;
+    if(wasKing){
+      state.eliminated.add(capTeam);
+      const attacker = state.pieces[i];
+      if(attacker && state.activeTeamIds[attacker.team]==='RED' && isOuterTeam(capTeam)){
+        state.outerKingsCaptured++;
+      }
+    }
+  }
+  const p = state.pieces[i];
+  p.r = mv.r; p.c = mv.c; p.hasMoved = true;
+
+  state.sel = null; state.moves = [];
+  checkVictory();
+  nextTurn(); updateUI(); draw();
+}
+
+function checkVictory(){
+  const wm = state.winMode;
+  const redKingAlive = state.pieces.some(p=>state.activeTeamIds[p.team]==='RED' && p.type==='K');
+  const anyOuterKingAlive = state.pieces.some(p=>state.activeTeamIds[p.team]!=='RED' && p.type==='K');
+
+  if(wm === WIN_MODE.FREE_FOR_ALL){ return; }
+  if(!redKingAlive){ alert('Phe ngoài thắng: Vua Đỏ bị bắt!'); startNewGame(state.activeTeamIds.length-1, wm, state.difficulty); return; }
+
+  if(wm === WIN_MODE.ALLIED_VS_RED){
+    if(!anyOuterKingAlive){ alert('Đỏ thắng: Đã diệt hết vua phe ngoài!'); startNewGame(state.activeTeamIds.length-1, wm, state.difficulty); }
+    return;
+  }
+
+  if(wm === WIN_MODE.SURVIVE_40){
+    if(state.round > state.roundLimit){ alert('Đỏ thắng: Trụ đủ 40 vòng!'); startNewGame(state.activeTeamIds.length-1, wm, state.difficulty); }
+    return;
+  }
+
+  if(wm === WIN_MODE.RED_KILL2){
+    if(state.outerKingsCaptured >= 2){ alert('Đỏ thắng: Đã diệt ≥ 2 vua phe ngoài!'); startNewGame(state.activeTeamIds.length-1, wm, state.difficulty); }
+    return;
+  }
+
+  if(wm === WIN_MODE.RED_KILL2_OR_SURVIVE_40){
+    if(state.outerKingsCaptured >= 2 || state.round > state.roundLimit){
+      alert('Đỏ thắng!'); startNewGame(state.activeTeamIds.length-1, wm, state.difficulty);
+    }
+    return;
+  }
+
+  if(wm === WIN_MODE.OUTER_WIN_IF_ANY_AT_40){
+    if(state.round > state.roundLimit){
+      if(anyOuterKingAlive) alert('Phe ngoài thắng: Hết 40 vòng vẫn còn ≥1 vua phe ngoài!');
+      else alert('Đỏ thắng: Đã diệt hết vua phe ngoài trước hạn!');
+      startNewGame(state.activeTeamIds.length-1, wm, state.difficulty);
+    }
+    return;
+  }
+}
+
+function undo(){
+  const last = state.hist.pop(); if(!last) return;
+  state.pieces = last.pieces;
+  state.turnIndex = last.turnIndex;
+  state.eliminated = last.eliminated;
+  state.round = last.round;
+  state.outerKingsCaptured = last.outerKingsCaptured;
+  state.sel = null; state.moves = [];
+  updateUI(); draw();
+}
+
+/* ==============================
+   START
+============================== */
+startNewGame(2, WIN_MODE.SURVIVE_40, 'MEDIUM'); // render mặc định lần đầu
+
+</script>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
